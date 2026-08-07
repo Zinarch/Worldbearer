@@ -1,0 +1,14 @@
+{
+  "worlds": [
+    {
+      "id": "1",
+      "name": "Test"
+    }
+  ],
+  "articles": [],
+  "events": [],
+  "pantheon": [],
+  "relationships": [],
+  "diplomacy": [],
+  "maps": []
+}

@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WorldBearer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!-- Header with navigation -->
+  <header class="site-header">
+    <h1 class="logo" data-action="navigate" data-target="home">⚔️ WorldBearer</h1>
+    <div class="nav-world-select">
+      <select id="world-dropdown" data-action="switchWorld" aria-label="Select world">
+        <option value="">Select World...</option>
+      </select>
+    </div>
+    <nav class="nav-tabs" id="nav-tabs" aria-label="World sections">
+      <button class="nav-tab active" data-tab="articles" data-action="navTab" data-tab="articles" aria-label="Articles">📖 Articles</button>
+      <button class="nav-tab" data-tab="timeline" data-action="navTab" data-tab="timeline" aria-label="Timeline">📜 Timeline</button>
+      <button class="nav-tab" data-tab="pantheon" data-action="navTab" data-tab="pantheon" aria-label="Pantheon">🏛️ Pantheon</button>
+      <button class="nav-tab" data-tab="recent" data-action="navTab" data-tab="recent" aria-label="Recent changes">📋 Recent</button>
+      <button class="nav-tab" data-tab="generators" data-action="navTab" data-tab="generators" aria-label="Generators">🎲 Generate</button>
+      <button class="nav-tab" data-tab="map" data-action="navTab" data-tab="map" aria-label="Map">🗺️ Map</button>
+      <button class="nav-tab" data-tab="diplomacy" data-action="navTab" data-tab="diplomacy" aria-label="Diplomacy">⚔️ Diplomacy</button>
+      <button class="nav-tab" data-tab="graph" data-action="navTab" data-tab="graph" aria-label="Graph">🕸️ Graph</button>
+    </nav>
+    <div class="nav-search">
+      <input type="text" id="nav-search-input" placeholder="Search..." data-action="handleSearch" aria-label="Search articles">
+      <div id="search-results" class="hidden"></div>
+    </div>
+    <label class="gm-toggle" title="Toggle GM Secrets visibility">
+      <input type="checkbox" id="gm-mode-toggle" data-action="toggleGmMode">
+      <span>🔮 GM</span>
+    </label>
+  </header>
+
+
+  <!-- Password Prompt Overlay -->
+  <div id="password-overlay" class="overlay hidden">
+    <div class="overlay-box">
+      <h2>Password Required</h2>
+      <p>This world is password-protected.</p>
+      <input type="password" id="password-input" placeholder="Enter password...">
+      <div id="password-error" class="hidden" style="color:#c0392b;font-size:0.85rem;margin-top:0.3rem"></div>
+      <button data-action="submitPassword">Unlock</button>
+    </div>
+  </div>
+
+
+  <!-- Password Settings Modal -->
+  <div id="password-settings-overlay" class="overlay hidden">
+    <div class="overlay-box">
+      <h2>World Password</h2>
+      <p>Set a password to protect editing this world.</p>
+      <input type="password" id="world-password" placeholder="New password...">
+      <div class="overlay-actions">
+        <button data-action="setWorldPassword">Set Password</button>
+        <button data-action="removeWorldPassword" class="danger">Remove Password</button>
+      </div>
+      <button data-action="closePasswordModal" class="overlay-cancel">Cancel</button>
+    </div>
+  </div>
+
+
+  <!-- Version History Modal -->
+  <div id="history-overlay" class="overlay hidden">
+    <div class="overlay-box overlay-wide">
+      <h2>📜 Version History</h2>
+      <div id="history-list"></div>
+      <div id="history-preview" class="hidden"></div>
+      <button data-action="closeHistory" class="overlay-cancel">Close</button>
+    </div>
+  </div>
+
+
+  <main id="app">
+    <!-- HOME VIEW: World selection/creation -->
+    <section id="view-home" class="view">
+      <div class="parchment">
+        <h2>Your Worlds</h2>
+        <div id="world-list"></div>
+        <div class="form-row">
+          <input type="text" id="new-world-name" placeholder="New world name..." aria-label="New world name">
+          <button data-action="createWorld">Create World</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- WORLD VIEW: Article list for a world -->
+    <section id="view-world" class="view hidden">
+      <div class="app-layout">
+        <aside class="nav-sidebar" id="nav-sidebar" aria-label="Article navigation">
+          <button class="sidebar-collapse-btn" data-action="toggleSidebar" title="Collapse sidebar">◀</button>
+          <div class="sidebar-header">
+            <button data-action="showEditor" class="sidebar-new-btn">+ New Article</button>
+          </div>
+          <div id="sidebar-articles"></div>
+        </aside>
+        <div class="main-content">
+          <div class="parchment">
+            <h2 id="world-title"></h2>
+            <div id="world-image-container">
+              <img id="world-image" class="hidden" alt="World image" style="max-width:100%;max-height:300px;margin:0.5rem 0">
+              <label class="upload-btn" style="cursor:pointer;display:inline-block;margin-bottom:0.5rem">
+                📷 Set Image
+                <input type="file" id="world-image-upload" accept="image/*" style="display:none">
+              </label>
+            </div>
+            <p id="world-desc"></p>
+            <div id="world-stats" class="stats-bar"></div>
+            <div id="player-link" class="player-link"></div>
+            <div id="tag-filter" class="tags-container"></div>
+            <div id="article-list"></div>
+            <div class="world-actions">
+              <button data-action="exportWorld">💾 Export JSON</button>
+              <button data-action="triggerImport">📂 Import</button>
+              <input type="file" id="import-file" accept=".json" style="display:none" data-action="importWorld">
+              <button data-action="exportPDF">📄 Export PDF</button>
+              <button data-action="showPasswordModal">🔒 Password</button>
+              <button class="danger" data-action="deleteCurrentWorld">Delete World</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ARTICLE VIEW: Wikipedia-style article display -->
+    <section id="view-article" class="view hidden">
+      <div class="app-layout">
+        <aside class="nav-sidebar" id="nav-sidebar-article" aria-label="Article navigation">
+          <button class="sidebar-collapse-btn" data-action="toggleSidebar" title="Collapse sidebar">◀</button>
+          <div class="sidebar-header">
+            <button data-action="showEditor" class="sidebar-new-btn">+ New Article</button>
+          </div>
+          <div id="sidebar-articles-detail"></div>
+        </aside>
+        <div class="main-content">
+          <div class="parchment article-layout">
+            <div class="article-main">
+              <h2 id="article-title"></h2>
+              <span class="article-category" id="article-category"></span>
+              <div id="article-tags" class="tags-container"></div>
+              <div id="article-content"></div>
+              <div id="article-links"></div>
+              <div id="article-backlinks"></div>
+            </div>
+            <aside class="article-sidebar" id="article-sidebar"></aside>
+          </div>
+          <div class="article-actions">
+            <button data-action="editArticle">✎ Edit</button>
+            <button data-action="showHistory">📜 History</button>
+            <button class="danger" data-action="deleteArticle">Delete</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- EDITOR VIEW: Create/edit articles -->
+    <section id="view-editor" class="view hidden">
+      <div class="dark-editor">
+        <h2 id="editor-heading">New Article</h2>
+        <form id="article-form">
+          <input type="hidden" id="edit-id">
+          <label for="edit-title">Title</label>
+          <input type="text" id="edit-title" required>
+
+
+          <label for="edit-category">Category</label>
+          <select id="edit-category">
+            <option>General</option>
+            <option>Nation</option>
+            <option>Faction</option>
+            <option>City</option>
+            <option>Continent</option>
+            <option>Character</option>
+            <option>Creature</option>
+            <option>Item</option>
+            <option>Event</option>
+            <option>Lore</option>
+            <option>Species</option>
+            <option>Spell</option>
+            <option>Language</option>
+            <option>Vehicle</option>
+            <option>Religion</option>
+            <option>Material</option>
+          </select>
+          <button type="button" data-action="applyTemplate" class="template-btn">📜 Use Template</button>
+
+
+          <label for="edit-tags">Tags <small>(comma-separated)</small></label>
+          <input type="text" id="edit-tags" placeholder="e.g. magic, quest-hook, ruins">
+
+
+
+
+          <div id="faction-field" class="hidden">
+            <label for="edit-faction">Faction</label>
+            <select id="edit-faction"><option value="">None (Independent)</option></select>
+          </div>
+
+
+          <div id="nation-field" class="hidden">
+            <label for="edit-nation">Nation</label>
+            <select id="edit-nation"><option value="">None</option></select>
+          </div>
+
+
+          <div id="continent-field" class="hidden">
+            <label for="edit-continent">Continent</label>
+            <select id="edit-continent"><option value="">None</option></select>
+          </div>
+
+
+          <label for="edit-content">Content</label>
+          <div class="form-row" style="margin-bottom:0.25rem">
+            <label class="upload-btn" style="cursor:pointer;font-size:0.85rem">
+              📷 Insert Image
+              <input type="file" id="edit-content-image" accept="image/*" style="display:none">
+            </label>
+          </div>
+          <textarea id="edit-content" rows="12"></textarea>
+
+
+          <div id="city-sidebar-fields" class="hidden">
+            <label>City Sidebar Fields</label>
+            <input type="text" id="edit-city-population" placeholder="Population">
+            <input type="text" id="edit-city-ruler" placeholder="Ruler">
+            <input type="text" id="edit-city-nation" placeholder="Nation">
+            <input type="text" id="edit-city-noble-houses" placeholder="Noble Houses">
+            <input type="text" id="edit-city-religion" placeholder="Religion">
+            <input type="text" id="edit-city-exports" placeholder="Exports">
+            <input type="text" id="edit-city-founded" placeholder="Founded">
+          </div>
+
+
+          <div id="nation-sidebar-fields" class="hidden">
+            <label>Nation Sidebar Fields</label>
+            <input type="text" id="edit-nation-capital" placeholder="Capital">
+            <input type="text" id="edit-nation-population" placeholder="Population">
+            <input type="text" id="edit-nation-government" placeholder="Government">
+            <input type="text" id="edit-nation-ruler" placeholder="Ruler">
+            <input type="text" id="edit-nation-religion" placeholder="Religion">
+            <input type="text" id="edit-nation-language" placeholder="Language">
+            <input type="text" id="edit-nation-founded" placeholder="Founded">
+          </div>
+
+
+          <div id="faction-sidebar-fields" class="hidden">
+            <label>Faction Sidebar Fields</label>
+            <input type="text" id="edit-faction-leader" placeholder="Leader">
+            <input type="text" id="edit-faction-headquarters" placeholder="Headquarters">
+            <input type="text" id="edit-faction-type" placeholder="Type (e.g. Guild, Order)">
+            <input type="text" id="edit-faction-members" placeholder="Members">
+            <input type="text" id="edit-faction-goals" placeholder="Goals">
+            <input type="text" id="edit-faction-founded" placeholder="Founded">
+          </div>
+
+
+          <div id="continent-sidebar-fields" class="hidden">
+            <label>Continent Sidebar Fields</label>
+            <input type="text" id="edit-continent-area" placeholder="Area">
+            <input type="text" id="edit-continent-population" placeholder="Population">
+            <input type="text" id="edit-continent-climate" placeholder="Climate">
+            <input type="text" id="edit-continent-nations" placeholder="Nations">
+            <input type="text" id="edit-continent-landmarks" placeholder="Notable Landmarks">
+          </div>
+
+
+          <div id="character-sidebar-fields" class="hidden">
+            <label>Character Sidebar Fields</label>
+            <input type="text" id="edit-character-race" placeholder="Race">
+            <input type="text" id="edit-character-class" placeholder="Class">
+            <input type="text" id="edit-character-age" placeholder="Age">
+            <input type="text" id="edit-character-title" placeholder="Title">
+            <input type="text" id="edit-character-affiliation" placeholder="Affiliation">
+            <input type="text" id="edit-character-status" placeholder="Status (e.g. Alive, Dead)">
+          </div>
+
+
+          <div id="creature-sidebar-fields" class="hidden">
+            <label>Stat Block Fields</label>
+            <input type="text" id="edit-creature-type" placeholder="Type (e.g. Small humanoid, neutral evil)">
+            <input type="text" id="edit-creature-ac" placeholder="AC (e.g. 17 (chain shirt, shield))">
+            <input type="text" id="edit-creature-hp" placeholder="HP (e.g. 21 (6d6))">
+            <input type="text" id="edit-creature-speed" placeholder="Speed (e.g. 30 ft., fly 60 ft.)">
+            <div class="form-row">
+              <input type="text" id="edit-creature-str" placeholder="STR">
+              <input type="text" id="edit-creature-dex" placeholder="DEX">
+              <input type="text" id="edit-creature-con" placeholder="CON">
+              <input type="text" id="edit-creature-int" placeholder="INT">
+              <input type="text" id="edit-creature-wis" placeholder="WIS">
+              <input type="text" id="edit-creature-cha" placeholder="CHA">
+            </div>
+            <input type="text" id="edit-creature-skills" placeholder="Skills (e.g. Stealth +6, Perception +3)">
+            <input type="text" id="edit-creature-senses" placeholder="Senses (e.g. darkvision 60 ft.)">
+            <input type="text" id="edit-creature-languages" placeholder="Languages (e.g. Common, Goblin)">
+            <input type="text" id="edit-creature-cr" placeholder="CR (e.g. 1 (200 XP))">
+          </div>
+
+
+          <div id="item-sidebar-fields" class="hidden">
+            <label>Item Sidebar Fields</label>
+            <input type="text" id="edit-item-type" placeholder="Type (e.g. Weapon, Artifact)">
+            <input type="text" id="edit-item-rarity" placeholder="Rarity">
+            <input type="text" id="edit-item-owner" placeholder="Owner">
+            <input type="text" id="edit-item-origin" placeholder="Origin">
+            <input type="text" id="edit-item-properties" placeholder="Properties">
+          </div>
+
+
+          <div id="event-sidebar-fields" class="hidden">
+            <label>Event Sidebar Fields</label>
+            <input type="text" id="edit-event-date" placeholder="Date">
+            <input type="text" id="edit-event-location" placeholder="Location">
+            <input type="text" id="edit-event-participants" placeholder="Participants">
+            <input type="text" id="edit-event-outcome" placeholder="Outcome">
+            <input type="text" id="edit-event-type" placeholder="Type (e.g. Battle, Treaty)">
+          </div>
+
+
+          <div id="lore-sidebar-fields" class="hidden">
+            <label>Lore Sidebar Fields</label>
+            <input type="text" id="edit-lore-type" placeholder="Type (e.g. Legend, Prophecy)">
+            <input type="text" id="edit-lore-origin" placeholder="Origin">
+            <input type="text" id="edit-lore-era" placeholder="Era">
+            <input type="text" id="edit-lore-related" placeholder="Related To">
+          </div>
+
+
+          <div id="species-sidebar-fields" class="hidden">
+            <label>Species Sidebar Fields</label>
+            <input type="text" id="edit-species-type" placeholder="Type (e.g. Humanoid, Beast)">
+            <input type="text" id="edit-species-habitat" placeholder="Habitat">
+            <input type="text" id="edit-species-lifespan" placeholder="Lifespan">
+            <input type="text" id="edit-species-diet" placeholder="Diet">
+            <input type="text" id="edit-species-size" placeholder="Size">
+            <input type="text" id="edit-species-intelligence" placeholder="Intelligence">
+          </div>
+
+
+          <div id="spell-sidebar-fields" class="hidden">
+            <label>Spell Sidebar Fields</label>
+            <input type="text" id="edit-spell-level" placeholder="Level (e.g. 3rd, Cantrip)">
+            <input type="text" id="edit-spell-school" placeholder="School (e.g. Evocation)">
+            <input type="text" id="edit-spell-casting" placeholder="Casting Time">
+            <input type="text" id="edit-spell-range" placeholder="Range">
+            <input type="text" id="edit-spell-components" placeholder="Components (V, S, M)">
+            <input type="text" id="edit-spell-duration" placeholder="Duration">
+          </div>
+
+
+          <div id="language-sidebar-fields" class="hidden">
+            <label>Language Sidebar Fields</label>
+            <input type="text" id="edit-language-family" placeholder="Family (e.g. Elvish, Draconic)">
+            <input type="text" id="edit-language-script" placeholder="Script">
+            <input type="text" id="edit-language-speakers" placeholder="Speakers">
+            <input type="text" id="edit-language-region" placeholder="Region">
+          </div>
+
+
+          <div id="vehicle-sidebar-fields" class="hidden">
+            <label>Vehicle Sidebar Fields</label>
+            <input type="text" id="edit-vehicle-type" placeholder="Type (e.g. Ship, Airship, Cart)">
+            <input type="text" id="edit-vehicle-speed" placeholder="Speed">
+            <input type="text" id="edit-vehicle-capacity" placeholder="Capacity">
+            <input type="text" id="edit-vehicle-crew" placeholder="Crew">
+            <input type="text" id="edit-vehicle-cost" placeholder="Cost">
+          </div>
+
+
+          <div id="religion-sidebar-fields" class="hidden">
+            <label>Religion Sidebar Fields</label>
+            <input type="text" id="edit-religion-deity" placeholder="Deity">
+            <input type="text" id="edit-religion-domains" placeholder="Domains">
+            <input type="text" id="edit-religion-symbol" placeholder="Symbol">
+            <input type="text" id="edit-religion-followers" placeholder="Followers">
+            <input type="text" id="edit-religion-alignment" placeholder="Alignment">
+          </div>
+
+
+          <div id="material-sidebar-fields" class="hidden">
+            <label>Material Sidebar Fields</label>
+            <input type="text" id="edit-material-type" placeholder="Type (e.g. Metal, Crystal, Wood)">
+            <input type="text" id="edit-material-rarity" placeholder="Rarity">
+            <input type="text" id="edit-material-origin" placeholder="Origin">
+            <input type="text" id="edit-material-properties" placeholder="Properties">
+            <input type="text" id="edit-material-value" placeholder="Value">
+          </div>
+
+
+          <div id="generic-sidebar-fields">
+            <label>Sidebar Fields (key: value, one per line)</label>
+            <textarea id="edit-sidebar" rows="4" placeholder="Population: 10,000&#10;Region: Northern Reach"></textarea>
+          </div>
+
+
+          <label for="edit-image">Image</label>
+          <input type="file" id="edit-image" accept="image/*">
+          <img id="edit-image-preview" class="hidden" alt="Preview">
+
+
+          <label class="checkbox-label"><input type="checkbox" id="edit-gm-only"> 🔮 GM Only <small>(hidden from players)</small></label>
+
+
+          <div class="form-row">
+            <button type="submit">Save</button>
+            <button type="button" data-action="cancelEdit">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+
+    <!-- TIMELINE VIEW -->
+    <section id="view-timeline" class="view hidden">
+      <div class="parchment">
+        <h2>📜 World Timeline</h2>
+        <div id="timeline-container"></div>
+        <h3 style="margin-top:1.5rem">Add Event</h3>
+        <div class="form-row">
+          <input type="number" id="event-year" placeholder="Year" aria-label="Year" style="width:100px">
+          <input type="text" id="event-title" placeholder="Event title" aria-label="Event title">
+        </div>
+        <div class="form-row">
+          <input type="text" id="event-desc" placeholder="Description (optional)" aria-label="Event description" style="flex:1">
+          <select id="event-article" aria-label="Linked article"><option value="">Link article (optional)</option></select>
+          <button data-action="addTimelineEvent">Add</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- PANTHEON VIEW -->
+    <section id="view-pantheon" class="view hidden">
+      <div class="parchment">
+        <h2>🏛️ Pantheon</h2>
+        <div id="pantheon-list"></div>
+        <h3 style="margin-top:1.5rem">Add Deity</h3>
+        <div class="form-row">
+          <input type="text" id="deity-name" placeholder="Name" aria-label="Deity name">
+          <input type="text" id="deity-domain" placeholder="Domain (e.g. War, Love)" aria-label="Domain">
+        </div>
+        <div class="form-row">
+          <input type="text" id="deity-desc" placeholder="Description (optional)" aria-label="Deity description" style="flex:1">
+          <button data-action="addDeity">Add</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- RECENT CHANGES VIEW -->
+    <section id="view-recent" class="view hidden">
+      <div class="parchment">
+        <h2>📋 Recent Changes</h2>
+        <div id="recent-list"></div>
+      </div>
+    </section>
+
+
+    <!-- GENERATORS VIEW -->
+    <section id="view-generators" class="view hidden">
+      <div class="parchment">
+        <h2>🎲 Random Generators</h2>
+        <div class="form-row">
+          <select id="generator-type">
+            <option>NPC</option>
+            <option>Tavern</option>
+            <option>Settlement</option>
+            <option>Plot Hook</option>
+            <option>Treasure</option>
+            <option>Encounter</option>
+            <option>Dungeon Room</option>
+          </select>
+          <button data-action="runGenerator">Generate</button>
+        </div>
+        <div id="generator-result" class="generator-result"></div>
+        <div id="generator-actions" class="hidden form-row">
+          <button data-action="copyGeneratorResult">📋 Copy</button>
+          <button data-action="createFromGenerator">📖 Create Article</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- DIPLOMACY VIEW -->
+    <section id="view-diplomacy" class="view hidden">
+      <div class="parchment">
+        <h2>⚔️ Diplomacy Web</h2>
+        <div id="diplomacy-matrix"></div>
+        <div id="diplomacy-add" class="form-row" style="margin-top:1rem">
+          <select id="diplo-from"></select>
+          <select id="diplo-relation">
+            <option>Allied</option>
+            <option>Friendly</option>
+            <option>Neutral</option>
+            <option>Tense</option>
+            <option>Hostile</option>
+            <option>War</option>
+            <option>Trade</option>
+            <option>Vassal</option>
+          </select>
+          <select id="diplo-to"></select>
+          <button data-action="addDiplomacy">Set</button>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- GRAPH VIEW -->
+    <section id="view-graph" class="view hidden">
+      <div class="graph-controls">
+        <select id="graph-filter" data-action="filterGraph">
+          <option value="">All Categories</option>
+        </select>
+        <select id="graph-from"></select>
+        <select id="graph-type">
+          <option>Allied</option><option>Enemy</option><option>Trade</option>
+          <option>Member</option><option>Rules</option><option>Located In</option>
+          <option>Worships</option><option>Parent</option><option>Child</option>
+          <option>Spouse</option><option>Created</option><option>Owns</option>
+          <option>Serves</option><option>Rivals</option>
+        </select>
+        <select id="graph-to"></select>
+        <button data-action="addRelationship">+ Add</button>
+      </div>
+      <div id="graph-container"></div>
+    </section>
+
+
+    <!-- MAP VIEW -->
+    <section id="view-map" class="view hidden">
+      <div class="map-controls">
+        <select id="map-select" data-action="switchMap"></select>
+        <button data-action="createMap">+ New Map</button>
+        <button data-action="uploadMapImage">🖼️ Set Image</button>
+        <button id="add-pin-btn" data-action="togglePinMode">📌 Add Pin</button>
+        <button class="danger" data-action="deleteCurrentMap">Delete Map</button>
+        <input type="file" id="map-image-upload" accept="image/*" style="display:none" data-action="handleMapImageUpload">
+      </div>
+      <div id="map-container"></div>
+      <div id="pin-dialog" class="overlay hidden">
+        <div class="overlay-box">
+          <h2>📌 Place Pin</h2>
+          <label>Link to article:</label>
+          <select id="pin-article-select"></select>
+          <label>Label (optional):</label>
+          <input type="text" id="pin-label" placeholder="Custom label...">
+          <div class="overlay-actions">
+            <button data-action="confirmPin">Place Pin</button>
+          </div>
+          <button data-action="cancelPin" class="overlay-cancel">Cancel</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+  <script type="module" src="/dist/editor.js"></script>
+  <script type="module" src="/dist/app.js"></script>
+</body>
+</html>
+
+
+

@@ -1,0 +1,8 @@
+node_modules/
+public/dist/
+data/db.json
+data/db.json.bak
+data/db.json.tmp
+
+
+
